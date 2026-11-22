@@ -3,10 +3,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-concurrency:
-  group: deploy
-  queue: max
-
 permissions:
   id-token: write
   contents: read
@@ -14,6 +10,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.ref == 'refs/heads/main' && 'deploy-main' || github.run_id }}
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v7
