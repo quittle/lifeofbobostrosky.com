@@ -38,7 +38,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@typescript-eslint/eslint-plugin": "^8.72.1",
-    "@typescript-eslint/parser": "^8.72.1",
+    "@typescript-eslint/parser": "^8.74.0",
     "@vue/preload-webpack-plugin": "^2.0.0",
     "axios": "^1.20.0",
     "copy-webpack-plugin": "^14.0.0",
