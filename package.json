@@ -23,6 +23,10 @@
     "download-data": "ts-node-esm ./scripts/download-data/index.mts"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1183.0",
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/client-ses": "^3.1183.0",
+    "@aws-sdk/s3-presigned-post": "^3.1183.0",
     "@babel/core": "^8.0.9",
     "@babel/node": "^8.0.6",
     "@babel/preset-env": "^8.0.1",

@@ -1,11 +1,11 @@
+import { PutItemCommand, PutItemCommandInput } from "@aws-sdk/client-dynamodb";
 import { ContactFormData } from "./request";
-import DynamoDB from "aws-sdk/clients/dynamodb";
 import { dynamoDBClient } from "../common/aws";
 import { getDynamoDBTableName } from "../common";
 import { randomUUID } from "crypto";
 
 export async function saveToTable(args: ContactFormData): Promise<void> {
-  const params: DynamoDB.Types.PutItemInput = {
+  const params: PutItemCommandInput = {
     TableName: getDynamoDBTableName(),
     Item: {
       id: {
@@ -32,5 +32,5 @@ export async function saveToTable(args: ContactFormData): Promise<void> {
     },
   };
 
-  await dynamoDBClient.putItem(params).promise();
+  await dynamoDBClient.send(new PutItemCommand(params));
 }
