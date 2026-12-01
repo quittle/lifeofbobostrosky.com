@@ -125,7 +125,7 @@ Resources:
         !Join ["", [LifeOfBobOstroskyContactLambda, !Ref StackNameSuffix]]
       MemorySize: 128
       Role: !GetAtt ContactLambdaRole.Arn
-      Runtime: nodejs14.x
+      Runtime: nodejs26.x
       Environment:
         Variables:
           DYNAMO_DB_TABLE_NAME: !Ref UpdatesTable
@@ -200,7 +200,7 @@ Resources:
         !Join ["", [LifeOfBobOstroskyMemorialWallLambda, !Ref StackNameSuffix]]
       MemorySize: 128
       Role: !GetAtt MemorialWallLambdaRole.Arn
-      Runtime: nodejs14.x
+      Runtime: nodejs26.x
       Environment:
         Variables:
           DYNAMO_DB_TABLE_NAME: !Ref MemorialWallTable

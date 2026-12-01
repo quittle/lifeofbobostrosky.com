@@ -1,27 +1,28 @@
 import { ERROR_RESULT, EventResult, getS3BucketName } from "../common";
 import { MemorialWallFormData, handleRequest } from "./request";
 import { APIGatewayProxyEvent } from "aws-lambda";
+import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { s3Client } from "../common/aws";
 import { saveToTable } from "./db";
 import { sendEmail } from "../common/email";
 
-function generatePresignedUrls(
+async function generatePresignedUrls(
   fileNames: readonly string[],
-): readonly Record<string, unknown>[] {
-  return fileNames.map(
-    (fileName) =>
-      s3Client.createPresignedPost({
-        Bucket: getS3BucketName(),
-        Fields: {
-          key: fileName,
-        },
-        Conditions: [
-          // 1 byte to 20 megabytes in size
-          ["content-length-range", 1, 20_000_000],
-        ],
-        // 3 minute expiry
-        Expires: 3 * 60,
-      }) as never,
+): Promise<readonly Record<string, unknown>[]> {
+  return Promise.all(
+    fileNames.map(
+      async (fileName) =>
+        (await createPresignedPost(s3Client, {
+          Bucket: getS3BucketName(),
+          Key: fileName,
+          Conditions: [
+            // 1 byte to 20 megabytes in size
+            ["content-length-range", 1, 20_000_000],
+          ],
+          // 3 minute expiry
+          Expires: 3 * 60,
+        })) as never,
+    ),
   );
 }
 

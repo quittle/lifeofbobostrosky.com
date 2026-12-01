@@ -1,5 +1,5 @@
-import DynamoDB from "aws-sdk/clients/dynamodb";
-import S3 from "aws-sdk/clients/s3";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { S3Client } from "@aws-sdk/client-s3";
 
-export const dynamoDBClient = new DynamoDB();
-export const s3Client = new S3();
+export const dynamoDBClient = new DynamoDBClient();
+export const s3Client = new S3Client();

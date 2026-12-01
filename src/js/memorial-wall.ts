@@ -1,4 +1,4 @@
-import type { PresignedPost } from "aws-sdk/clients/s3";
+import type { PresignedPost } from "@aws-sdk/s3-presigned-post";
 import { submitFormWithRecaptchaForResult } from "./form-utils";
 
 function getMemorialWallForm(): HTMLFormElement {

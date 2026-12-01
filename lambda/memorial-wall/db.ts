@@ -1,4 +1,4 @@
-import DynamoDB from "aws-sdk/clients/dynamodb";
+import { PutItemCommand, PutItemCommandInput } from "@aws-sdk/client-dynamodb";
 import { MemorialWallFormData } from "./request";
 import { dynamoDBClient } from "../common/aws";
 import { getDynamoDBTableName } from "../common";
@@ -11,7 +11,7 @@ export async function saveToTable(args: MemorialWallFormData): Promise<void> {
     fileNames.push("");
   }
 
-  const params: DynamoDB.Types.PutItemInput = {
+  const params: PutItemCommandInput = {
     TableName: getDynamoDBTableName(),
     Item: {
       id: {
@@ -41,5 +41,5 @@ export async function saveToTable(args: MemorialWallFormData): Promise<void> {
     },
   };
 
-  await dynamoDBClient.putItem(params).promise();
+  await dynamoDBClient.send(new PutItemCommand(params));
 }
