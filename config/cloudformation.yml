@@ -124,6 +124,7 @@ Resources:
       FunctionName:
         !Join ["", [LifeOfBobOstroskyContactLambda, !Ref StackNameSuffix]]
       MemorySize: 128
+      Timeout: 30
       Role: !GetAtt ContactLambdaRole.Arn
       Runtime: nodejs26.x
       Environment:
@@ -199,6 +200,7 @@ Resources:
       FunctionName:
         !Join ["", [LifeOfBobOstroskyMemorialWallLambda, !Ref StackNameSuffix]]
       MemorySize: 128
+      Timeout: 30
       Role: !GetAtt MemorialWallLambdaRole.Arn
       Runtime: nodejs26.x
       Environment:
@@ -295,17 +297,13 @@ Resources:
         DefaultCacheBehavior:
           TargetOriginId: S3
           SmoothStreaming: false
-          Compress: true
-          ForwardedValues:
-            QueryString: false
-            Cookies:
-              Forward: none
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
           ViewerProtocolPolicy: redirect-to-https
         HttpVersion: http2
         PriceClass: PriceClass_100
         ViewerCertificate:
           AcmCertificateArn: !Ref LifeOfBobOstroskyComCertificate
-          MinimumProtocolVersion: TLSv1.1_2016
+          MinimumProtocolVersion: TLSv1.2_2021
           SslSupportMethod: sni-only
   CloudFrontOriginAccessIdentity:
     Type: AWS::CloudFront::CloudFrontOriginAccessIdentity
