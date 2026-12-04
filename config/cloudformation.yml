@@ -396,3 +396,12 @@ Resources:
       TTL: 300
       ResourceRecords:
         - '"v=spf1 include:amazonses.com -all"'
+  ApexSpfRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: !Ref RootDomain
+      Type: TXT
+      TTL: 300
+      ResourceRecords:
+        - '"v=spf1 -all"'
