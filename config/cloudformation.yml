@@ -414,3 +414,100 @@ Resources:
       TTL: 300
       ResourceRecords:
         - '"v=DMARC1; adkim=s; aspf=r; p=reject; sp=reject"'
+
+  # MTA-STS policy hosting (no _mta-sts record until the domain has an apex MX)
+  MtaStsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        !Join ["", [mta-sts.lifeofbobostrosky.com, !Ref StackNameSuffix]]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  MtaStsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MtaStsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Action:
+              - s3:GetObject
+              - s3:ListBucket
+            Effect: Allow
+            Resource:
+              - !Join ["", [!GetAtt MtaStsBucket.Arn, "/*"]]
+              - !GetAtt MtaStsBucket.Arn
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${MtaStsDistribution}"
+  MtaStsUploadLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName:
+        !Join ["", [LifeOfBobOstroskyMtaStsUploadLambda, !Ref StackNameSuffix]]
+      Description: Uploads the lifeofbobostrosky.com MTA-STS policy file to S3 for deployment.
+      Layers: [!Ref S3UploadLambdaLayer]
+      CodeUri: "mta-sts"
+      Handler: s3-upload-custom-resource.handler
+      MemorySize: 10240
+      Timeout: 180
+      Runtime: nodejs26.x
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref MtaStsBucket
+  DeployMtaStsPolicy:
+    Type: Custom::UploadFilesToS3
+    Properties:
+      ServiceToken: !GetAtt MtaStsUploadLambda.Arn
+      BucketName: !Ref MtaStsBucket
+      ContentVersion: !Ref DeploymentContentVersion
+  MtaStsDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      Tags:
+        - Key: Name
+          Value: mta-sts.lifeofbobostrosky.com
+      DistributionConfig:
+        Comment: mta-sts.lifeofbobostrosky.com MTA-STS policy
+        Origins:
+          - DomainName: !GetAtt MtaStsBucket.DomainName
+            Id: S3
+            OriginAccessControlId: !GetAtt MtaStsOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        Enabled: true
+        Aliases:
+          - mta-sts.lifeofbobostrosky.com
+        DefaultCacheBehavior:
+          TargetOriginId: S3
+          SmoothStreaming: false
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ViewerProtocolPolicy: redirect-to-https
+        HttpVersion: http2
+        PriceClass: PriceClass_100
+        ViewerCertificate:
+          AcmCertificateArn: !Ref LifeOfBobOstroskyComCertificate
+          MinimumProtocolVersion: TLSv1.2_2021
+          SslSupportMethod: sni-only
+  MtaStsOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: mta-sts.lifeofbobostrosky.com
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  MtaStsDomainName:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: mta-sts.lifeofbobostrosky.com
+      Type: A
+      AliasTarget:
+        HostedZoneId: Z2FDTNDATAQYW2
+        DNSName: !GetAtt MtaStsDistribution.DomainName
