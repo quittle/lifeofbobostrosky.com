@@ -351,3 +351,48 @@ Resources:
         # https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-properties-route53-aliastarget-1.html
         HostedZoneId: Z2FDTNDATAQYW2
         DNSName: !GetAtt CloudFrontDistribution.DomainName
+  SesDkimRecord3lfp:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: !Sub "3lfpmsaja3sjyt4xqjmx6a5gl6yhbmfl._domainkey.${RootDomain}"
+      Type: CNAME
+      TTL: 1800
+      ResourceRecords:
+        - 3lfpmsaja3sjyt4xqjmx6a5gl6yhbmfl.dkim.amazonses.com
+  SesDkimRecord7fhk:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: !Sub "7fhkxvfwuav77i7tqa7d6j2rzbrznzei._domainkey.${RootDomain}"
+      Type: CNAME
+      TTL: 1800
+      ResourceRecords:
+        - 7fhkxvfwuav77i7tqa7d6j2rzbrznzei.dkim.amazonses.com
+  SesDkimRecordXsxk:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: !Sub "xsxkjnzfkzofsyqzd7glibtps3ygrxxy._domainkey.${RootDomain}"
+      Type: CNAME
+      TTL: 1800
+      ResourceRecords:
+        - xsxkjnzfkzofsyqzd7glibtps3ygrxxy.dkim.amazonses.com
+  SesMailFromMxRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: !Sub "mail.${RootDomain}"
+      Type: MX
+      TTL: 300
+      ResourceRecords:
+        - 10 feedback-smtp.us-east-1.amazonses.com
+  SesMailFromTxtRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref DomainHostedZoneId
+      Name: !Sub "mail.${RootDomain}"
+      Type: TXT
+      TTL: 300
+      ResourceRecords:
+        - '"v=spf1 include:amazonses.com -all"'
