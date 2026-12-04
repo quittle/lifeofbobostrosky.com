@@ -84,9 +84,6 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      Tags:
-        - Key: Name
-          Value: lifeofbobostrosky.com
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -105,9 +102,6 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      Tags:
-        - Key: Name
-          Value: lifeofbobostrosky.com
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -125,10 +119,6 @@ Resources:
   Api:
     Type: AWS::Serverless::Api
     Properties:
-      Name: lifeofbobostrosky.com API
-      Description: API for the lifeofbobostrosky.com website contact and memorial wall forms.
-      Tags:
-        Name: lifeofbobostrosky.com
       StageName: Prod
       Domain:
         CertificateArn: !Ref LifeOfBobOstroskyComCertificate
@@ -164,10 +154,6 @@ Resources:
   ContactLambdaRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Execution role for the lifeofbobostrosky.com website contact Lambda.
-      Tags:
-        - Key: Name
-          Value: lifeofbobostrosky.com
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -198,7 +184,7 @@ Resources:
               - Action: dynamodb:PutItem
                 Effect: Allow
                 Resource: !GetAtt UpdatesTable.Arn
-          PolicyName: ContactLambdaPolicy
+          PolicyName: lambda
   ContactLambdaLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -248,10 +234,6 @@ Resources:
   MemorialWallLambdaRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Execution role for the lifeofbobostrosky.com website memorial wall Lambda.
-      Tags:
-        - Key: Name
-          Value: lifeofbobostrosky.com
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -290,7 +272,7 @@ Resources:
                 Resource: !Sub
                   - "${BucketArn}/*"
                   - BucketArn: !GetAtt MemorialWallBucket.Arn
-          PolicyName: MemorialWallLambdaPolicy
+          PolicyName: lambda
   MemorialWallLambdaLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
