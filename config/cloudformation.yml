@@ -60,6 +60,9 @@ Resources:
   S3UploadLambda:
     Type: AWS::Serverless::Function
     Properties:
+      Description: Uploads lifeofbobostrosky.com website files to S3 for deployment.
+      Tags:
+        Name: lifeofbobostrosky.com
       Layers: [!Ref S3UploadLambdaLayer]
       CodeUri: "../dist/public"
       Handler: s3-upload-custom-resource.handler
@@ -81,6 +84,9 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -99,6 +105,9 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -116,6 +125,10 @@ Resources:
   Api:
     Type: AWS::Serverless::Api
     Properties:
+      Name: lifeofbobostrosky.com API
+      Description: API for the lifeofbobostrosky.com website contact and memorial wall forms.
+      Tags:
+        Name: lifeofbobostrosky.com
       StageName: Prod
       Domain:
         CertificateArn: !Ref LifeOfBobOstroskyComCertificate
@@ -127,6 +140,9 @@ Resources:
   ContactLambda:
     Type: AWS::Serverless::Function
     Properties:
+      Description: Handles contact form submissions for the lifeofbobostrosky.com website.
+      Tags:
+        Name: lifeofbobostrosky.com
       CodeUri: "../dist-api"
       Handler: index.handler
       FunctionName:
@@ -148,6 +164,10 @@ Resources:
   ContactLambdaRole:
     Type: AWS::IAM::Role
     Properties:
+      Description: Execution role for the lifeofbobostrosky.com website contact Lambda.
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -178,7 +198,7 @@ Resources:
               - Action: dynamodb:PutItem
                 Effect: Allow
                 Resource: !GetAtt UpdatesTable.Arn
-          PolicyName: lambda
+          PolicyName: ContactLambdaPolicy
   ContactLambdaLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -203,6 +223,9 @@ Resources:
   MemorialWallLambda:
     Type: AWS::Serverless::Function
     Properties:
+      Description: Handles memorial wall submissions for the lifeofbobostrosky.com website.
+      Tags:
+        Name: lifeofbobostrosky.com
       CodeUri: "../dist-api"
       Handler: index.handler
       FunctionName:
@@ -225,6 +248,10 @@ Resources:
   MemorialWallLambdaRole:
     Type: AWS::IAM::Role
     Properties:
+      Description: Execution role for the lifeofbobostrosky.com website memorial wall Lambda.
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -263,7 +290,7 @@ Resources:
                 Resource: !Sub
                   - "${BucketArn}/*"
                   - BucketArn: !GetAtt MemorialWallBucket.Arn
-          PolicyName: lambda
+          PolicyName: MemorialWallLambdaPolicy
   MemorialWallLambdaLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -280,7 +307,11 @@ Resources:
   CloudFrontDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
       DistributionConfig:
+        Comment: lifeofbobostrosky.com website
         Origins:
           - DomainName: !GetAtt LifeOfBobOstroskyComBucket.DomainName
             Id: S3
@@ -312,6 +343,7 @@ Resources:
     Properties:
       OriginAccessControlConfig:
         Name: lifeofbobostrosky.com
+        Description: lifeofbobostrosky.com website origin access control
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
