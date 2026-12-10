@@ -21,19 +21,40 @@ Parameters:
     Type: String
     Default: "api.lifeofbobostrosky.com"
 
+Metadata:
+  com.aws.cloudformation.Context:
+    arch: "Memorial website: CloudFront (OAC) -> private S3 bucket, with the s3-upload Lambda syncing the built site on deploy; API Gateway at the api subdomain fronts contact and memorial wall Lambdas backed by DynamoDB tables and a memorial wall upload bucket, sending mail via SES; ACM certificate for lifeofbobostrosky.com and its wildcard; Route 53 alias records for apex/www, SES DKIM and custom MAIL FROM records, SPF/DMARC records, and DNSSEC signed by a KMS key"
+
 Resources:
   # Bucket
   LifeOfBobOstroskyComBucket:
     Type: AWS::S3::Bucket
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Private website bucket; only CloudFront (via OAC) can read it"
+        must:
+          - "Public access stays blocked; reads go through CloudFront only"
+        mutable: change-with-constraints
+        mutability:
+          BucketName: must-never-change
     Properties:
-      BucketName: !Join ["", [lifeofbobostrosky.com, !Ref StackNameSuffix]]
+      BucketName: !Sub "lifeofbobostrosky.com${StackNameSuffix}"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
   LifeOfBobOstroskyComBucketPolicy:
     Type: AWS::S3::BucketPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Allows only this site's CloudFront distribution to read the bucket"
+        mutable: change-with-constraints
+        mutability:
+          Bucket: must-never-change
     Properties:
       Bucket: !Ref LifeOfBobOstroskyComBucket
       PolicyDocument:
@@ -44,7 +65,7 @@ Resources:
               - s3:ListBucket
             Effect: Allow
             Resource:
-              - !Join ["", [!GetAtt LifeOfBobOstroskyComBucket.Arn, "/*"]]
+              - !Sub "${LifeOfBobOstroskyComBucket.Arn}/*"
               - !GetAtt LifeOfBobOstroskyComBucket.Arn
             Principal:
               Service: cloudfront.amazonaws.com
@@ -55,11 +76,21 @@ Resources:
   # Deployment
   S3UploadLambdaLayer:
     Type: AWS::Serverless::LayerVersion
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "s3-upload custom-resource layer used by S3UploadLambda"
+        mutable: change-with-constraints
+        mutability:
+          LayerName: must-never-change
     Properties:
       LayerName: lifeofbobostrosky-com-s3-upload
       ContentUri: ../node_modules/s3-upload-custom-resource-lambda-layer/dist/layer.zip
   S3UploadLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Uploads the built site files to the website bucket during deploy"
+        mutable: change-with-constraints
     Properties:
       Description: Uploads lifeofbobostrosky.com website files to S3 for deployment.
       Tags:
@@ -75,6 +106,12 @@ Resources:
             BucketName: !Ref LifeOfBobOstroskyComBucket
   DeployWebsite:
     Type: Custom::UploadFilesToS3
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Custom resource that triggers the site upload on every deploy"
+        must:
+          - "ContentVersion must change on every deploy or files are not re-uploaded"
+        mutable: change-with-constraints
     Properties:
       ServiceToken: !GetAtt S3UploadLambda.Arn
       BucketName: !Ref LifeOfBobOstroskyComBucket
@@ -82,6 +119,14 @@ Resources:
 
   UpdatesTable:
     Type: AWS::DynamoDB::Table
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Stores contact-form submissions (updates) from the website"
+        must:
+          - "Retained on stack deletion/replacement so submissions are not lost"
+        mutable: change-with-constraints
+        mutability:
+          KeySchema: must-never-change
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
@@ -103,6 +148,14 @@ Resources:
         WriteCapacityUnits: 2
   MemorialWallTable:
     Type: AWS::DynamoDB::Table
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Stores memorial wall submissions from the website"
+        must:
+          - "Retained on stack deletion/replacement so submissions are not lost"
+        mutable: change-with-constraints
+        mutability:
+          KeySchema: must-never-change
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
@@ -125,6 +178,10 @@ Resources:
 
   Api:
     Type: AWS::Serverless::Api
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "API Gateway fronting the contact and memorial wall Lambdas at the api subdomain"
+        mutable: change-with-constraints
     Properties:
       Name: lifeofbobostrosky.com API
       Description: API for the lifeofbobostrosky.com website contact and memorial wall forms.
@@ -140,14 +197,19 @@ Resources:
   # Contact Lambda
   ContactLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Handles contact form submissions: stores them in UpdatesTable and emails them via SES"
+        mutable: change-with-constraints
+        mutability:
+          FunctionName: must-never-change
     Properties:
       Description: Handles contact form submissions for the lifeofbobostrosky.com website.
       Tags:
         Name: lifeofbobostrosky.com
       CodeUri: "../dist-api"
       Handler: index.handler
-      FunctionName:
-        !Join ["", [LifeOfBobOstroskyContactLambda, !Ref StackNameSuffix]]
+      FunctionName: !Sub "LifeOfBobOstroskyContactLambda${StackNameSuffix}"
       MemorySize: 128
       Timeout: 30
       Role: !GetAtt ContactLambdaRole.Arn
@@ -164,6 +226,10 @@ Resources:
             RestApiId: !Ref Api
   ContactLambdaRole:
     Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Execution role for ContactLambda: logs, SES send, and writes to UpdatesTable"
+        mutable: change-with-constraints
     Properties:
       Description: Execution role for the lifeofbobostrosky.com website contact Lambda.
       Tags:
@@ -186,13 +252,7 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Effect: Allow
-                Resource: !Sub
-                  - arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${lambdaFunctionName}:*
-                  - lambdaFunctionName:
-                      !Join [
-                        "",
-                        [LifeOfBobOstroskyContactLambda, !Ref StackNameSuffix],
-                      ]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/LifeOfBobOstroskyContactLambda${StackNameSuffix}:*"
               - Action: ses:SendEmail
                 Effect: Allow
                 Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/lifeofbobostrosky.com
@@ -202,35 +262,58 @@ Resources:
           PolicyName: ContactLambdaPolicy
   ContactLambdaLogGroup:
     Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "CloudWatch log group for ContactLambda with 90-day retention"
+        mutable: change-with-constraints
+        mutability:
+          LogGroupName: must-never-change
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
     Properties:
-      LogGroupName: !Sub
-        - /aws/lambda/${lambdaFunctionName}
-        - lambdaFunctionName:
-            !Join ["", [LifeOfBobOstroskyContactLambda, !Ref StackNameSuffix]]
+      LogGroupName: !Sub "/aws/lambda/LifeOfBobOstroskyContactLambda${StackNameSuffix}"
       RetentionInDays: 90
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
 
   # Memorial Wall Lambda
   MemorialWallBucket:
     Type: AWS::S3::Bucket
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Bucket receiving memorial wall photo uploads via presigned POST"
+        must:
+          - "CORS must keep allowing POST uploads from the website"
+        mutable: change-with-constraints
+        mutability:
+          BucketName: must-never-change
     Properties:
-      BucketName:
-        !Join ["", [lifeofbobostrosky.com-memorial-wall, !Ref StackNameSuffix]]
+      BucketName: !Sub "lifeofbobostrosky.com-memorial-wall${StackNameSuffix}"
       CorsConfiguration:
         CorsRules:
           - AllowedHeaders: ["*"]
             AllowedMethods: ["POST"]
             AllowedOrigins: ["*"]
             ExposedHeaders: []
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
   MemorialWallLambda:
     Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Handles memorial wall submissions: stores them in MemorialWallTable, presigns photo uploads, and emails via SES"
+        mutable: change-with-constraints
+        mutability:
+          FunctionName: must-never-change
     Properties:
       Description: Handles memorial wall submissions for the lifeofbobostrosky.com website.
       Tags:
         Name: lifeofbobostrosky.com
       CodeUri: "../dist-api"
       Handler: index.handler
-      FunctionName:
-        !Join ["", [LifeOfBobOstroskyMemorialWallLambda, !Ref StackNameSuffix]]
+      FunctionName: !Sub "LifeOfBobOstroskyMemorialWallLambda${StackNameSuffix}"
       MemorySize: 128
       Timeout: 30
       Role: !GetAtt MemorialWallLambdaRole.Arn
@@ -248,6 +331,10 @@ Resources:
             RestApiId: !Ref Api
   MemorialWallLambdaRole:
     Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Execution role for MemorialWallLambda: logs, SES send, writes to MemorialWallTable, and puts to MemorialWallBucket"
+        mutable: change-with-constraints
     Properties:
       Description: Execution role for the lifeofbobostrosky.com website memorial wall Lambda.
       Tags:
@@ -270,16 +357,7 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Effect: Allow
-                Resource: !Sub
-                  - arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${lambdaFunctionName}:*
-                  - lambdaFunctionName:
-                      !Join [
-                        "",
-                        [
-                          LifeOfBobOstroskyMemorialWallLambda,
-                          !Ref StackNameSuffix,
-                        ],
-                      ]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/LifeOfBobOstroskyMemorialWallLambda${StackNameSuffix}:*"
               - Action: ses:SendEmail
                 Effect: Allow
                 Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/lifeofbobostrosky.com
@@ -294,19 +372,30 @@ Resources:
           PolicyName: MemorialWallLambdaPolicy
   MemorialWallLambdaLogGroup:
     Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "CloudWatch log group for MemorialWallLambda with 90-day retention"
+        mutable: change-with-constraints
+        mutability:
+          LogGroupName: must-never-change
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
     Properties:
-      LogGroupName: !Sub
-        - /aws/lambda/${lambdaFunctionName}
-        - lambdaFunctionName:
-            !Join [
-              "",
-              [LifeOfBobOstroskyMemorialWallLambda, !Ref StackNameSuffix],
-            ]
+      LogGroupName: !Sub "/aws/lambda/LifeOfBobOstroskyMemorialWallLambda${StackNameSuffix}"
       RetentionInDays: 90
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
 
   # CloudFront
   CloudFrontDistribution:
     Type: AWS::CloudFront::Distribution
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Serves lifeofbobostrosky.com and www.lifeofbobostrosky.com from the private bucket"
+        must:
+          - "Keep the OAC origin and redirect-to-https"
+        mutable: change-with-constraints
     Properties:
       Tags:
         - Key: Name
@@ -341,6 +430,10 @@ Resources:
           SslSupportMethod: sni-only
   CloudFrontOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Origin access control letting CloudFront read the private bucket"
+        mutable: change-with-constraints
     Properties:
       OriginAccessControlConfig:
         Name: lifeofbobostrosky.com
@@ -352,6 +445,14 @@ Resources:
   # Certificate
   LifeOfBobOstroskyComCertificate:
     Type: AWS::CertificateManager::Certificate
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "TLS certificate for lifeofbobostrosky.com and its wildcard subdomain"
+        mutable: change-with-constraints
+        mutability:
+          DomainName: must-never-change
+          SubjectAlternativeNames: must-never-change
+          DomainValidationOptions: must-never-change
     Properties:
       DomainName: lifeofbobostrosky.com
       SubjectAlternativeNames:
@@ -360,10 +461,19 @@ Resources:
       DomainValidationOptions:
         - DomainName: lifeofbobostrosky.com
           HostedZoneId: !Ref DomainHostedZoneId
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
 
   # Domain
   LifeOfBobOstroskyComDomainName:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Alias record pointing lifeofbobostrosky.com at the distribution"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Ref RootDomain
@@ -375,6 +485,12 @@ Resources:
         DNSName: !GetAtt CloudFrontDistribution.DomainName
   WwwLifeOfBobOstroskyComDomainName:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Alias record pointing www.lifeofbobostrosky.com at the distribution"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Ref WwwDomain
@@ -386,69 +502,136 @@ Resources:
         DNSName: !GetAtt CloudFrontDistribution.DomainName
   SesDkimRecord3lfp:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "SES DKIM CNAME record for mail authentication"
+        must:
+          - "Dropping or changing this record breaks DKIM signing for outbound mail"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Sub "3lfpmsaja3sjyt4xqjmx6a5gl6yhbmfl._domainkey.${RootDomain}"
       Type: CNAME
-      TTL: 1800
+      TTL: "1800"
       ResourceRecords:
         - 3lfpmsaja3sjyt4xqjmx6a5gl6yhbmfl.dkim.amazonses.com
   SesDkimRecord7fhk:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "SES DKIM CNAME record for mail authentication"
+        must:
+          - "Dropping or changing this record breaks DKIM signing for outbound mail"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Sub "7fhkxvfwuav77i7tqa7d6j2rzbrznzei._domainkey.${RootDomain}"
       Type: CNAME
-      TTL: 1800
+      TTL: "1800"
       ResourceRecords:
         - 7fhkxvfwuav77i7tqa7d6j2rzbrznzei.dkim.amazonses.com
   SesDkimRecordXsxk:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "SES DKIM CNAME record for mail authentication"
+        must:
+          - "Dropping or changing this record breaks DKIM signing for outbound mail"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Sub "xsxkjnzfkzofsyqzd7glibtps3ygrxxy._domainkey.${RootDomain}"
       Type: CNAME
-      TTL: 1800
+      TTL: "1800"
       ResourceRecords:
         - xsxkjnzfkzofsyqzd7glibtps3ygrxxy.dkim.amazonses.com
   SesMailFromMxRecord:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "MX record for the SES custom MAIL FROM subdomain mail.lifeofbobostrosky.com"
+        must:
+          - "Required for SES bounce/complaint handling on the MAIL FROM domain"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Sub "mail.${RootDomain}"
       Type: MX
-      TTL: 300
+      TTL: "300"
       ResourceRecords:
         - 10 feedback-smtp.us-east-1.amazonses.com
   SesMailFromTxtRecord:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "SPF TXT record for the SES custom MAIL FROM subdomain"
+        must:
+          - "Preserve the amazonses.com SPF value or outbound mail fails SPF"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Sub "mail.${RootDomain}"
       Type: TXT
-      TTL: 300
+      TTL: "300"
       ResourceRecords:
         - '"v=spf1 include:amazonses.com -all"'
   ApexSpfRecord:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Apex SPF TXT record: the domain itself sends no mail (SES sends from the mail subdomain)"
+        must:
+          - "Preserve the -all value; mail authentication depends on it"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Ref RootDomain
       Type: TXT
-      TTL: 300
+      TTL: "300"
       ResourceRecords:
         - '"v=spf1 -all"'
   DmarcRecord:
     Type: AWS::Route53::RecordSet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "DMARC TXT record enforcing reject for unauthenticated mail"
+        must:
+          - "Preserve the reject policy; loosening it weakens spoofing protection"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       Name: !Sub "_dmarc.${RootDomain}"
       Type: TXT
-      TTL: 300
+      TTL: "300"
       ResourceRecords:
         - '"v=DMARC1; adkim=s; aspf=r; p=reject; sp=reject"'
   DnssecKmsKey:
     Type: AWS::KMS::Key
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Key-signing key for Route 53 DNSSEC on lifeofbobostrosky.com"
+        must:
+          - "Key policy must keep granting dnssec-route53.amazonaws.com sign access or DNSSEC signing breaks"
+        mutable: change-with-constraints
+        mutability:
+          KeySpec: must-never-change
+          KeyUsage: must-never-change
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
     Properties:
       Description: Route 53 DNSSEC KSK for lifeofbobostrosky.com
       KeySpec: ECC_NIST_P256
@@ -489,13 +672,30 @@ Resources:
               - kms:GetPublicKey
               - kms:Sign
             Resource: "*"
+      Tags:
+        - Key: Name
+          Value: lifeofbobostrosky.com
   DnssecKmsKeyAlias:
     Type: AWS::KMS::Alias
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Stable alias for the DNSSEC key-signing key"
+        mutable: change-with-constraints
+        mutability:
+          AliasName: must-never-change
     Properties:
       AliasName: alias/dnssec-lifeofbobostrosky-com
       TargetKeyId: !Ref DnssecKmsKey
   DnssecKeySigningKey:
     Type: AWS::Route53::KeySigningKey
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Connects the KMS key to the hosted zone as its DNSSEC key-signing key"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
+          KeyManagementServiceArn: must-never-change
+          Name: must-never-change
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
       KeyManagementServiceArn: !GetAtt DnssecKmsKey.Arn
@@ -503,6 +703,14 @@ Resources:
       Status: ACTIVE
   Dnssec:
     Type: AWS::Route53::DNSSEC
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Enables DNSSEC signing on the lifeofbobostrosky.com hosted zone"
+        must:
+          - "The key-signing key must exist and be ACTIVE before signing is enabled"
+        mutable: change-with-constraints
+        mutability:
+          HostedZoneId: must-never-change
     DependsOn: DnssecKeySigningKey
     Properties:
       HostedZoneId: !Ref DomainHostedZoneId
