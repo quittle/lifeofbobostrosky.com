@@ -2,6 +2,7 @@ const path = require("path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
+const FaviconsWebpackPlugin = require("favicons-webpack-plugin");
 
 const config = {
   mode: "development",
@@ -96,6 +97,23 @@ const config = {
     }),
     new CopyWebpackPlugin({
       patterns: ["config/.s3uploadconfig.json"],
+    }),
+    new FaviconsWebpackPlugin({
+      logo: "./src/images/favicon-512.png",
+      prefix: "/",
+      inject: false,
+      devMode: "webapp",
+      favicons: {
+        appName: "Life of Bob Ostrosky",
+        icons: {
+          favicons: true,
+          android: false,
+          appleIcon: false,
+          appleStartup: false,
+          windows: false,
+          yandex: false,
+        },
+      },
     }),
   ],
 };

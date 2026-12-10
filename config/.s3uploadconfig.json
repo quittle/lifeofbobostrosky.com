@@ -23,6 +23,9 @@
   "**/*.svg": {
     "contentType": "image/svg+xml"
   },
+  "**/*.ico": {
+    "contentType": "image/x-icon"
+  },
   "**/*": {
     "cacheControl": "max-age=600"
   }
