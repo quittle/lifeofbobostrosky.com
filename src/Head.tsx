@@ -1,5 +1,6 @@
 import HeadSocial, { DESCRIPTION, TITLE } from "./HeadSocial";
 import React from "react";
+import { WWW_URL_BASE } from "./domains";
 import colors from "./colors";
 
 export default function Head(_props: Record<string, never>) {
@@ -24,6 +25,7 @@ export default function Head(_props: Record<string, never>) {
       <title>{TITLE}</title>
 
       <meta content={DESCRIPTION} name="description" />
+      <link href={WWW_URL_BASE.toString()} rel="canonical" />
       <meta content="width=device-width, initial-scale=1" name="viewport" />
 
       <link href="https://fonts.googleapis.com" rel="preconnect" />
