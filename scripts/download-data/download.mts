@@ -1,29 +1,35 @@
 import * as fsSync from "fs";
 import {
+  type AttributeValue,
+  DynamoDBClient,
+  ScanCommand,
+  type ScanCommandInput,
+} from "@aws-sdk/client-dynamodb";
+import {
+  CloudFormationClient,
+  DescribeStackResourceCommand,
+} from "@aws-sdk/client-cloudformation";
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
   Resource,
   getMemorialWallFile,
   getMemorialWallFolder,
   getUpdatesFile,
 } from "./config.mjs";
 import { assertNotNull, getFileDetails } from "./utils.mjs";
-import AWS from "aws-sdk";
-const { S3 } = AWS;
 import { promises as fs } from "fs";
 import path from "path";
 
 async function scanTable(
-  params: AWS.DynamoDB.ScanInput,
-): Promise<AWS.DynamoDB.AttributeMap[]> {
-  const dynamodb = new AWS.DynamoDB();
+  params: ScanCommandInput,
+): Promise<Record<string, AttributeValue>[]> {
+  const dynamodb = new DynamoDBClient({ region: "us-east-1" });
 
-  const scanResults: AWS.DynamoDB.AttributeMap[] = [];
+  const scanResults: Record<string, AttributeValue>[] = [];
 
   while (true) {
     // eslint-disable-next-line no-await-in-loop
-    const items = await dynamodb.scan(params).promise();
-    if (items.$response.error) {
-      throw items.$response.error;
-    }
+    const items = await dynamodb.send(new ScanCommand(params));
     items?.Items?.forEach((item) => scanResults.push(item));
     const lastEvaluatedKey = items?.LastEvaluatedKey;
     if (lastEvaluatedKey === undefined) {
@@ -37,14 +43,14 @@ async function scanTable(
 
 export async function downloadUpdates(
   stackName: string,
-  cloudformation: AWS.CloudFormation,
+  cloudformation: CloudFormationClient,
 ): Promise<void> {
-  const update = await cloudformation
-    .describeStackResource({
+  const update = await cloudformation.send(
+    new DescribeStackResourceCommand({
       StackName: stackName,
       LogicalResourceId: Resource.UpdatesTable,
-    })
-    .promise();
+    }),
+  );
   const tableName = assertNotNull(
     update.StackResourceDetail?.PhysicalResourceId,
   );
@@ -75,9 +81,9 @@ async function downloadMemorialWallFile(
 
   let object;
   try {
-    object = await new S3()
-      .getObject({ Bucket: bucketName, Key: key })
-      .promise();
+    object = await new S3Client({ region: "us-east-1" }).send(
+      new GetObjectCommand({ Bucket: bucketName, Key: key }),
+    );
   } catch (err) {
     if (err instanceof Error && err.name === "NoSuchKey") {
       console.warn(`s3:\\${bucketName}/${fileName} does not exist`);
@@ -90,12 +96,9 @@ async function downloadMemorialWallFile(
     throw err;
   }
 
-  const bytes = assertNotNull(object.Body, "S3 object body null");
-  await fs.writeFile(
-    fileName,
-    // @ts-expect-error Blob is incompatible
-    bytes,
-  );
+  const body = assertNotNull(object.Body, "S3 object body null");
+  const bytes = await body.transformToByteArray();
+  await fs.writeFile(fileName, bytes);
 
   const result = await getFileDetails(fileName);
 
@@ -104,23 +107,19 @@ async function downloadMemorialWallFile(
     return;
   }
 
-  await fs.writeFile(
-    `${fileName}.${result.extension}`,
-    // @ts-expect-error Blob is incompatible
-    bytes,
-  );
+  await fs.writeFile(`${fileName}.${result.extension}`, bytes);
 }
 
 async function getMemorialWallBucketName(
   stackName: string,
-  cloudformation: AWS.CloudFormation,
+  cloudformation: CloudFormationClient,
 ): Promise<string> {
-  const update = await cloudformation
-    .describeStackResource({
+  const update = await cloudformation.send(
+    new DescribeStackResourceCommand({
       StackName: stackName,
       LogicalResourceId: Resource.MemorialWallBucket,
-    })
-    .promise();
+    }),
+  );
 
   return assertNotNull(
     update.StackResourceDetail?.PhysicalResourceId,
@@ -130,15 +129,15 @@ async function getMemorialWallBucketName(
 
 export async function downloadMemorialWall(
   stackName: string,
-  cloudformation: AWS.CloudFormation,
+  cloudformation: CloudFormationClient,
 ): Promise<void> {
   const bucketName = await getMemorialWallBucketName(stackName, cloudformation);
-  const update = await cloudformation
-    .describeStackResource({
+  const update = await cloudformation.send(
+    new DescribeStackResourceCommand({
       StackName: stackName,
       LogicalResourceId: Resource.MemorialWallTable,
-    })
-    .promise();
+    }),
+  );
   const tableName = assertNotNull(
     update.StackResourceDetail?.PhysicalResourceId,
   );
