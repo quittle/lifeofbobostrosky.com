@@ -10,6 +10,7 @@ import {
   getUpdatesFile,
   getUpdatesReportFile,
 } from "./config.mjs";
+import type { AttributeValue } from "@aws-sdk/client-dynamodb";
 import SPAM_IDS from "./spam-ids.mjs";
 import { deepStrictEqual } from "assert";
 import { promises as fs } from "fs";
@@ -27,13 +28,13 @@ function SortBySubmissionTime(
 }
 
 function FilterDuplicates(
-  entry: AWS.DynamoDB.AttributeMap,
+  entry: Record<string, AttributeValue>,
   index: number,
-  array: readonly AWS.DynamoDB.AttributeMap[],
+  array: readonly Record<string, AttributeValue>[],
 ): boolean {
   function cleanEntry(
-    entryToClean: AWS.DynamoDB.AttributeMap,
-  ): AWS.DynamoDB.AttributeMap {
+    entryToClean: Record<string, AttributeValue>,
+  ): Record<string, AttributeValue> {
     const entryClone = { ...entryToClean };
     delete entryClone["timeSubmitted"];
     delete entryClone["id"];
@@ -59,9 +60,9 @@ function FilterDuplicates(
 
 async function parseDynamoDbAttributeMapFile(
   file: string,
-): Promise<AWS.DynamoDB.AttributeMap[]> {
+): Promise<Record<string, AttributeValue>[]> {
   const contents = await fs.readFile(file, { encoding: "utf8" });
-  return JSON.parse(contents) as AWS.DynamoDB.AttributeMap[];
+  return JSON.parse(contents) as Record<string, AttributeValue>[];
 }
 
 async function getHtmlTemplate(): Promise<string> {
